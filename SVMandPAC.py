@@ -156,3 +156,104 @@ plot_svm(svm1, X1_train, y1_train, X_test, y_test,
 
 plot_svm(svm2, X2_train, y2_train, X_test, y_test,
          "Scenario 2: Linear SVM (Soft Margin) — Non-Separable Data", e2_tr, e2_te)
+
+# -----------------------------------------------
+# QUESTION B: PAC Learning — Problem 2.24
+# Target: f(x) = x^2, H = {h(x) = ax + b}
+# x uniform on [-1, 1], dataset of 2 points
+# -----------------------------------------------
+
+print("\n" + "="*55)
+print("  QUESTION B: PAC Learning — Problem 2.24")
+print("="*55)
+
+# --- Part (a): Analytic expression for g_bar(x) ---
+print("\n--- Part (a): Average Function g_bar(x) ---")
+print("Given 2 points (x1, x1^2) and (x2, x2^2), the line through them:")
+print("  slope a = (x2^2 - x1^2)/(x2 - x1) = x1 + x2")
+print("  intercept b = x1^2 - a*x1 = -x1*x2")
+print("So g(x) = (x1+x2)*x - x1*x2")
+print("Taking expectation over uniform x1, x2 on [-1,1]:")
+print("  E[x1+x2] = 0, E[x1*x2] = 0")
+print("=> g_bar(x) = 0  (the zero function)")
+
+# --- Part (b): Experiment description ---
+print("\n--- Part (b): Experiment Description ---")
+print("1. Repeat N times:")
+print("   - Sample x1, x2 independently and uniformly from [-1,1]")
+print("   - Compute labels y1=x1^2, y2=x2^2")
+print("   - Fit a line through (x1,y1) and (x2,y2) to get g(x) = ax + b")
+print("2. Estimate g_bar(x) by averaging all g(x) across runs")
+print("3. Estimate bias = E_x[(g_bar(x) - f(x))^2]")
+print("4. Estimate var  = E_x[E_D[(g(x) - g_bar(x))^2]]")
+print("5. Estimate E_out = E_x[E_D[(g(x) - f(x))^2]]")
+
+# --- Part (c): Run the experiment ---
+print("\n--- Part (c): Simulation Results ---")
+
+N = 10000  # number of dataset samples
+x_eval = np.linspace(-1, 1, 1000)  # points to evaluate on
+
+rng = np.random.RandomState(0)
+slopes = np.zeros(N)
+intercepts = np.zeros(N)
+
+for i in range(N):
+    x1, x2 = rng.uniform(-1, 1, 2)
+    # avoid duplicate points
+    while x1 == x2:
+        x2 = rng.uniform(-1, 1)
+    a = x1 + x2
+    b = -x1 * x2
+    slopes[i] = a
+    intercepts[i] = b
+
+# g_bar(x) = mean_a * x + mean_b
+mean_a = np.mean(slopes)
+mean_b = np.mean(intercepts)
+g_bar = mean_a * x_eval + mean_b
+
+# f(x) = x^2
+f = x_eval ** 2
+
+# E_out = E_x[E_D[(g(x) - f(x))^2]]
+# For each hypothesis g_i and each x in x_eval:
+g_all = np.outer(slopes, x_eval) + intercepts[:, np.newaxis]  # shape (N, 1000)
+f_eval = x_eval ** 2
+
+E_out = np.mean(np.mean((g_all - f_eval) ** 2, axis=1))
+
+# bias = E_x[(g_bar(x) - f(x))^2]
+bias = np.mean((g_bar - f_eval) ** 2)
+
+# var = E_x[E_D[(g(x) - g_bar(x))^2]]
+var = np.mean(np.mean((g_all - g_bar) ** 2, axis=1))
+
+print(f"  g_bar(x) ≈ {mean_a:.4f}*x + {mean_b:.4f}  (should be ≈ 0)")
+print(f"  E_out (simulated) = {E_out:.4f}")
+print(f"  Bias  (simulated) = {bias:.4f}")
+print(f"  Var   (simulated) = {var:.4f}")
+print(f"  Bias + Var        = {bias + var:.4f}")
+
+# Plot g_bar(x) vs f(x)
+plt.figure(figsize=(7, 5))
+plt.plot(x_eval, f_eval, 'b-', linewidth=2, label='$f(x) = x^2$')
+plt.plot(x_eval, g_bar, 'r--', linewidth=2, label=r'$\bar{g}(x) \approx 0$')
+plt.xlabel('x')
+plt.ylabel('y')
+plt.title('Problem 2.24: Average Hypothesis vs Target Function')
+plt.legend()
+plt.grid(True)
+plt.tight_layout()
+plt.show()
+
+# --- Part (d): Analytic values ---
+print("\n--- Part (d): Analytical Computation ---")
+print("bias  = E_x[(g_bar(x) - f(x))^2] = E_x[x^4] = 1/5  = 0.2000")
+print("var   = E_x[Var_D[g(x)]]")
+print("      = E_x[E_D[(a*x - b)^2]] - 0")
+print("      = E_x[x^2 * Var(a) + Var(b)]")
+print("      Var(a) = Var(x1+x2) = 2*(1/3) = 2/3")
+print("      Var(b) = Var(x1*x2) = 1/9")
+print("      => var = (2/3)*E[x^2] + 1/9 = (2/3)*(1/3) + 1/9 = 2/9 + 1/9 = 1/3 ≈ 0.3333")
+print("E_out = bias + var = 1/5 + 1/3 = 8/15 ≈ 0.5333")
